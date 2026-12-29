@@ -2547,3 +2547,62 @@ WCHAR * WINAPI RtlIpv6AddressToStringW(const IN6_ADDR *address, WCHAR *str)
         return str;
     return str + size - 1;
 }
+
+
+/**************************************************************************
+ *	RtlIsNameInExpression (NTDLL.@)
+ *
+ * Check a name against an expression with the wildcards *, ?, < (DOS_STAR), > (DOS_QM) and " (DOS_DOT).
+ *
+ * NOTES
+ *  With ignore_case set, the expression must already be in upper case.
+ */
+BOOLEAN WINAPI RtlIsNameInExpression( const UNICODE_STRING *expr, const UNICODE_STRING *name,
+                                      BOOLEAN ignore_case, const WCHAR *upcase )
+{
+    unsigned int i, j, expr_len = expr->Length / sizeof(WCHAR), len = name->Length / sizeof(WCHAR), last_dot = len;
+    const WCHAR *str = name->Buffer;
+    BOOLEAN buffer[256], *match = buffer, ret; /* match[j]: the expression so far matches the first j characters */
+
+    TRACE( "%s %s %d %p\n", debugstr_us(expr), debugstr_us(name), ignore_case, upcase );
+
+    if (!expr_len || !len) return expr_len == len;
+    if (expr_len == 1 && expr->Buffer[0] == '*') return TRUE;
+
+    if (len >= ARRAY_SIZE(buffer) && !(match = RtlAllocateHeap( GetProcessHeap(), 0, len + 1 ))) return FALSE;
+    memset( match, 0, len + 1 );
+    match[0] = TRUE;
+
+    for (j = 0; j < len; j++) if (str[j] == '.') last_dot = j;
+
+    for (i = 0; i < expr_len; i++)
+    {
+        WCHAR c = expr->Buffer[i];
+
+        if (c == '*' || c == '<')
+        {
+            for (j = 1; j <= len; j++)
+                if (match[j - 1] && (c == '*' || j - 1 != last_dot)) match[j] = TRUE;
+            continue;
+        }
+        for (j = len; j; j--)
+        {
+            WCHAR ch = str[j - 1];
+
+            if (c == '>')
+                match[j] = (match[j - 1] && ch != '.') || (match[j] && (j == len || str[j] == '.'));
+            else if (c == '"')
+                match[j] = (match[j - 1] && ch == '.') || (match[j] && j == len);
+            else
+            {
+                if (ignore_case) ch = upcase ? upcase[ch] : RtlUpcaseUnicodeChar( ch );
+                match[j] = match[j - 1] && (c == '?' || c == ch);
+            }
+        }
+        match[0] = match[0] && c == '>' && str[0] == '.';
+    }
+
+    ret = match[len];
+    if (match != buffer) RtlFreeHeap( GetProcessHeap(), 0, match );
+    return ret;
+}
