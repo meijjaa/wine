@@ -2792,7 +2792,7 @@ static void PB_ThemedPaint(HTHEME theme, const BUTTON_INFO *infoPtr, HDC hDC, in
 
     if (IsThemeBackgroundPartiallyTransparent(theme, BP_PUSHBUTTON, state))
     {
-        DrawThemeParentBackground(infoPtr->hwnd, hDC, NULL);
+        COMCTL32_DrawParentBackground(infoPtr->hwnd, hDC, NULL);
         /* Tests show that the brush from WM_CTLCOLORBTN is used for filling background after a
          * DrawThemeParentBackground() call */
         brush = (HBRUSH)SendMessageW(parent, WM_CTLCOLORBTN, (WPARAM)hDC, (LPARAM)infoPtr->hwnd);
@@ -2901,7 +2901,7 @@ static void CB_ThemedPaint(HTHEME theme, const BUTTON_INFO *infoPtr, HDC hDC, in
     cdrf = SendMessageW(parent, WM_NOTIFY, nmcd.hdr.idFrom, (LPARAM)&nmcd);
     if (cdrf & CDRF_SKIPDEFAULT) goto cleanup;
 
-    DrawThemeParentBackground(infoPtr->hwnd, hDC, NULL);
+    COMCTL32_DrawParentBackground(infoPtr->hwnd, hDC, NULL);
     /* Tests show that the brush from WM_CTLCOLORSTATIC is used for filling background after a
      * DrawThemeParentBackground() call */
     brush = (HBRUSH)SendMessageW(parent, WM_CTLCOLORSTATIC, (WPARAM)hDC, (LPARAM)infoPtr->hwnd);
@@ -3011,7 +3011,7 @@ static void GB_ThemedPaint(HTHEME theme, const BUTTON_INFO *infoPtr, HDC hDC, in
         ExcludeClipRect(hDC, contentRect.left, contentRect.top, contentRect.right, contentRect.bottom);
     }
     if (IsThemeBackgroundPartiallyTransparent(theme, part, state))
-        DrawThemeParentBackground(infoPtr->hwnd, hDC, NULL);
+        COMCTL32_DrawParentBackground(infoPtr->hwnd, hDC, NULL);
     DrawThemeBackground(theme, hDC, part, state, &bgRect, NULL);
 
     if (dtFlags != (UINT)-1)
@@ -3051,7 +3051,7 @@ static void SB_ThemedPaint(HTHEME theme, const BUTTON_INFO *infoPtr, HDC hDC, in
     if (cdrf & CDRF_SKIPDEFAULT) return;
 
     if (IsThemeBackgroundPartiallyTransparent(theme, BP_PUSHBUTTON, state))
-        DrawThemeParentBackground(infoPtr->hwnd, hDC, NULL);
+        COMCTL32_DrawParentBackground(infoPtr->hwnd, hDC, NULL);
 
     /* The zone outside the content is ignored for the dropdown (draws over) */
     GetThemeBackgroundContentRect(theme, hDC, BP_PUSHBUTTON, state, &rc, &content_rect);
@@ -3149,7 +3149,7 @@ static void CL_ThemedPaint(HTHEME theme, const BUTTON_INFO *infoPtr, HDC hDC, in
 
     part = GetWindowLongW(infoPtr->hwnd, GWL_STYLE) & BS_PUSHLIKE ? BP_PUSHBUTTON : BP_COMMANDLINK;
     if (IsThemeBackgroundPartiallyTransparent(theme, part, state))
-        DrawThemeParentBackground(infoPtr->hwnd, hDC, NULL);
+        COMCTL32_DrawParentBackground(infoPtr->hwnd, hDC, NULL);
     DrawThemeBackground(theme, hDC, part, state, &rc, NULL);
 
     if (cdrf & CDRF_NOTIFYPOSTERASE)

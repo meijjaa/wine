@@ -325,7 +325,7 @@ static void PROGRESS_DrawBackground (const PROGRESS_INFO *infoPtr, HDC hdc, Prog
         /* Exclude content rect - content background will be drawn later */
         ExcludeClipRect (hdc, content_rect.left, content_rect.top, content_rect.right, content_rect.bottom);
         if (IsThemeBackgroundPartiallyTransparent (theme, part, 0))
-            DrawThemeParentBackground (infoPtr->Self, hdc, NULL);
+            COMCTL32_DrawParentBackground(infoPtr->Self, hdc, NULL);
         DrawThemeBackground (theme, hdc, part, 0, &pdi->rect, NULL);
         SelectClipRgn (hdc, NULL);
         pdi->rect = content_rect;

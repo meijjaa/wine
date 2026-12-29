@@ -3138,6 +3138,48 @@ LRESULT COMCTL32_ThemeChanged(HWND hwnd, const WCHAR *theme_class, BOOL invalida
 #endif
 }
 
+#if __WINE_COMCTL32_VERSION == 6
+/* DrawThemeParentBackground() without WM_PRINTCLIENT if the parent erased the background. */
+HRESULT COMCTL32_DrawParentBackground(HWND hwnd, HDC hdc, const RECT *rect)
+{
+    HWND parent = GetParent(hwnd);
+    HRGN clip = NULL;
+    int has_clip = -1;
+    POINT org;
+    RECT r;
+
+    if (!parent)
+        return S_OK;
+
+    if (rect)
+    {
+        clip = CreateRectRgn(0, 0, 1, 1);
+        has_clip = GetClipRgn(hdc, clip);
+        if (has_clip != -1)
+            IntersectClipRect(hdc, rect->left, rect->top, rect->right, rect->bottom);
+        r = *rect;
+    }
+    else
+        GetClientRect(hwnd, &r);
+    MapWindowPoints(hwnd, parent, (POINT *)&r, 2);
+
+    OffsetViewportOrgEx(hdc, -r.left, -r.top, &org);
+    if (!SendMessageW(parent, WM_ERASEBKGND, (WPARAM)hdc, 0))
+        SendMessageW(parent, WM_PRINTCLIENT, (WPARAM)hdc, PRF_CLIENT);
+    SetViewportOrgEx(hdc, org.x, org.y, NULL);
+
+    if (rect)
+    {
+        if (!has_clip)
+            SelectClipRgn(hdc, NULL);
+        else if (has_clip == 1)
+            SelectClipRgn(hdc, clip);
+        DeleteObject(clip);
+    }
+    return S_OK;
+}
+#endif
+
 /* A helper to handle WM_NCPAINT messages
  *
  * If theme_class is specified, open the specified theme class. Otherwise, get the theme class from
@@ -3176,7 +3218,7 @@ LRESULT COMCTL32_NCPaint(HWND hwnd, WPARAM wp, LPARAM lp, const WCHAR *theme_cla
 
     dc = GetDCEx(hwnd, region, DCX_WINDOW | DCX_INTERSECTRGN);
     if (IsThemeBackgroundPartiallyTransparent(theme, 0, 0))
-        DrawThemeParentBackground(hwnd, dc, &r);
+        COMCTL32_DrawParentBackground(hwnd, dc, &r);
     DrawThemeBackground(theme, dc, 0, 0, &r, 0);
     ReleaseDC(hwnd, dc);
     if (theme_class)
