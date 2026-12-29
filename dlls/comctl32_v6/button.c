@@ -490,6 +490,24 @@ static LRESULT CALLBACK BUTTON_WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, L
 
     switch (uMsg)
     {
+    case WM_WINDOWPOSCHANGING:
+    {
+        WINDOWPOS *pos = (WINDOWPOS *)lParam;
+
+        /* HACK: Ignore the repeated margin moves of the SOLIDWORKS group titles. */
+        if (btn_type == BS_OWNERDRAW && (style & WS_CHILD) &&
+            (GetWindowLongW( hWnd, GWL_EXSTYLE ) & WS_EX_TRANSPARENT) &&
+            !(pos->flags & (SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW | SWP_HIDEWINDOW)))
+        {
+            GetWindowRect( hWnd, &rect );
+            MapWindowPoints( 0, GetParent( hWnd ), (POINT *)&rect, 2 );
+            if (pos->x == rect.left + 4 && pos->x + pos->cx == rect.right &&
+                pos->y == rect.top && pos->cy == rect.bottom - rect.top)
+                pos->flags |= SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER;
+        }
+        return DefWindowProcW( hWnd, uMsg, wParam, lParam );
+    }
+
     case WM_GETDLGCODE:
         switch(btn_type)
         {
