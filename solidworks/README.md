@@ -10,6 +10,7 @@ This branch is Wine master with a few changes for SOLIDWORKS 3DEXPERIENCE R2027x
 | Check boxes and radio buttons are invisible | `comctl32_v6/button: Paint through a bitmap` |
 | Group titles are missing, groups can't be collapsed | `comctl32_v6: Don't send WM_PRINTCLIENT` and `HACK: comctl32_v6/button` |
 | No 3D view with the enhanced graphics | `HACK: opengl32` |
+| Assemblies can't be saved, "Save As" leaves a file of 0 bytes | `msxml3/schema` |
 | Planes and highlights are missing or late | `frontbuffer.c` in this folder |
 
 The commits marked `HACK` work around SOLIDWORKS behaviour and are not meant for upstream Wine.
