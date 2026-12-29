@@ -432,6 +432,43 @@ static int get_draw_state(const BUTTON_INFO *infoPtr)
     }
 }
 
+struct paint_buffer
+{
+    HDC hdc;
+    HBITMAP bitmap, old_bitmap;
+};
+
+static HDC begin_buffered_paint( HWND hwnd, HDC hdc, UINT type, struct paint_buffer *buffer )
+{
+    RECT rect;
+
+    buffer->hdc = NULL;
+    if (!hdc || type == BS_OWNERDRAW || GetLayout( hdc )) return hdc;
+    if (!GetClientRect( hwnd, &rect ) || IsRectEmpty( &rect )) return hdc;
+    if (!(buffer->hdc = CreateCompatibleDC( hdc ))) return hdc;
+    if (!(buffer->bitmap = CreateCompatibleBitmap( hdc, rect.right, rect.bottom )))
+    {
+        DeleteDC( buffer->hdc );
+        buffer->hdc = NULL;
+        return hdc;
+    }
+    buffer->old_bitmap = SelectObject( buffer->hdc, buffer->bitmap );
+    BitBlt( buffer->hdc, 0, 0, rect.right, rect.bottom, hdc, 0, 0, SRCCOPY );
+    return buffer->hdc;
+}
+
+static void end_buffered_paint( const PAINTSTRUCT *ps, struct paint_buffer *buffer )
+{
+    const RECT *rect = &ps->rcPaint;
+
+    if (!buffer->hdc) return;
+    BitBlt( ps->hdc, rect->left, rect->top, rect->right - rect->left, rect->bottom - rect->top,
+            buffer->hdc, rect->left, rect->top, SRCCOPY );
+    SelectObject( buffer->hdc, buffer->old_bitmap );
+    DeleteObject( buffer->bitmap );
+    DeleteDC( buffer->hdc );
+}
+
 static LRESULT CALLBACK BUTTON_WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
     BUTTON_INFO *infoPtr = (BUTTON_INFO *)GetWindowLongPtrW(hWnd, 0);
@@ -551,11 +588,12 @@ static LRESULT CALLBACK BUTTON_WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, L
     case WM_PRINTCLIENT:
     case WM_PAINT:
     {
+        struct paint_buffer buffer;
         PAINTSTRUCT ps;
         HDC hdc;
 
         theme = GetWindowTheme( hWnd );
-        hdc = wParam ? (HDC)wParam : BeginPaint( hWnd, &ps );
+        hdc = wParam ? (HDC)wParam : begin_buffered_paint( hWnd, BeginPaint( hWnd, &ps ), btn_type, &buffer );
 
         if (is_themed_paint_supported(theme, btn_type))
         {
@@ -571,7 +609,11 @@ static LRESULT CALLBACK BUTTON_WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, L
             SetBkMode(hdc, nOldMode); /*  reset painting mode */
         }
 
-        if ( !wParam ) EndPaint( hWnd, &ps );
+        if (!wParam)
+        {
+            end_buffered_paint( &ps, &buffer );
+            EndPaint( hWnd, &ps );
+        }
         break;
     }
 
