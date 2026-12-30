@@ -2183,13 +2183,14 @@ static LRESULT on_wm_initdialog(HWND hwnd, LPARAM lParam)
     }
 
     ctrl_container_reparent(This, This->dlg_hwnd);
+
+    if(This->filterspec_count)
+        events_OnTypeChange(This);
+
     init_explorerbrowser(This);
     init_toolbar(This, hwnd);
     update_control_text(This);
     update_layout(This);
-
-    if(This->filterspec_count)
-        events_OnTypeChange(This);
 
     if ((hitem = GetDlgItem(This->dlg_hwnd, IDC_FILENAME)))
         SetFocus(hitem);

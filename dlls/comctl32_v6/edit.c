@@ -3674,7 +3674,7 @@ static void EDIT_WM_NCPaint(HWND hwnd, HRGN region)
         dc = GetDCEx(hwnd, region, DCX_WINDOW|DCX_INTERSECTRGN);
 
         if (IsThemeBackgroundPartiallyTransparent(theme, part, state))
-            DrawThemeParentBackground(hwnd, dc, &r);
+            COMCTL32_DrawParentBackground(hwnd, dc, &r);
         DrawThemeBackground(theme, dc, part, state, &r, 0);
         ReleaseDC(hwnd, dc);
     }

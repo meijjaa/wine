@@ -2080,11 +2080,8 @@ static const char *debugstr_pixel_format( const struct wgl_pixel_format *fmt )
                              fmt->samples, fmt->framebuffer_srgb_capable );
 }
 
-/***********************************************************************
- *		wglChoosePixelFormatARB (OPENGL32.@)
- */
-BOOL WINAPI wglChoosePixelFormatARB( HDC hdc, const int *attribs_int, const FLOAT *attribs_float,
-                                     UINT max_formats, int *formats, UINT *num_formats )
+static BOOL choose_pixel_format( HDC hdc, const int *attribs_int, const FLOAT *attribs_float,
+                                 UINT max_formats, int *formats, UINT *num_formats )
 {
     struct wgl_pixel_format *wgl_formats;
     UINT i, num_wgl_formats, num_wgl_onscreen_formats;
@@ -2151,6 +2148,47 @@ BOOL WINAPI wglChoosePixelFormatARB( HDC hdc, const int *attribs_int, const FLOA
 
     free( format_array );
     return TRUE;
+}
+
+static BOOL is_solidworks(void)
+{
+    HMODULE module = GetModuleHandleW( L"sldworks.exe" );
+    return module && module == GetModuleHandleW( NULL );
+}
+
+/***********************************************************************
+ *		wglChoosePixelFormatARB (OPENGL32.@)
+ */
+BOOL WINAPI wglChoosePixelFormatARB( HDC hdc, const int *attribs_int, const FLOAT *attribs_float,
+                                     UINT max_formats, int *formats, UINT *num_formats )
+{
+    static const int fallback[] =
+    {
+        WGL_DRAW_TO_WINDOW_ARB, TRUE,
+        WGL_SUPPORT_OPENGL_ARB, TRUE,
+        WGL_DOUBLE_BUFFER_ARB, TRUE,
+        WGL_ACCELERATION_ARB, WGL_FULL_ACCELERATION_ARB,
+        WGL_PIXEL_TYPE_ARB, WGL_TYPE_RGBA_ARB,
+        WGL_COLOR_BITS_ARB, 24,
+        WGL_ALPHA_BITS_ARB, 8,
+        WGL_DEPTH_BITS_ARB, 24,
+        WGL_STENCIL_BITS_ARB, 8,
+        0
+    };
+    BOOL ret = choose_pixel_format( hdc, attribs_int, attribs_float, max_formats, formats, num_formats );
+    UINT i;
+
+    if ((ret && *num_formats) || max_formats != 1 || !attribs_int || attribs_float || !is_solidworks()) return ret;
+
+    /* HACK: SOLIDWORKS has no fallback format. */
+    for (i = 0; attribs_int[i]; i += 2)
+    {
+        if (attribs_int[i] == WGL_DRAW_TO_WINDOW_ARB && !attribs_int[i + 1]) return ret;
+        if (attribs_int[i] == WGL_DRAW_TO_PBUFFER_ARB && attribs_int[i + 1]) return ret;
+        if (attribs_int[i] == WGL_DRAW_TO_BITMAP_ARB && attribs_int[i + 1]) return ret;
+    }
+    WARN( "no matching format, using a common one\n" );
+    return choose_pixel_format( hdc, fallback, NULL, max_formats, formats, num_formats );
 }
 
 INT WINAPI wglDescribePixelFormat( HDC hdc, int index, UINT size, PIXELFORMATDESCRIPTOR *ppfd )

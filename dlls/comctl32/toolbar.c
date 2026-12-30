@@ -6462,7 +6462,7 @@ TOOLBAR_Paint (TOOLBAR_INFO *infoPtr, WPARAM wParam)
     PAINTSTRUCT ps;
 
     /* fill ps.rcPaint with a default rect */
-    ps.rcPaint = infoPtr->rcBound;
+    GetClientRect(infoPtr->hwndSelf, &ps.rcPaint);
 
     hdc = wParam==0 ? BeginPaint(infoPtr->hwndSelf, &ps) : (HDC)wParam;
 

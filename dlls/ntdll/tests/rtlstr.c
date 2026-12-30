@@ -2926,6 +2926,42 @@ static void test_RtlFormatMessage(void)
     testfmt_arg_eaten( L"%1!s! %2!s!", L"eaten", L"unused" );
 }
 
+static void test_RtlIsNameInExpression(void)
+{
+    static const struct
+    {
+        const WCHAR *expr, *name;
+        BOOLEAN ignore_case, ret;
+    }
+    tests[] =
+    {
+        { L"*",       L"a.dic",     FALSE, TRUE },
+        { L"*.DIC",   L"a.dic",     TRUE,  TRUE },
+        { L"*.DIC",   L"a.dic",     FALSE, FALSE },
+        { L"*.DIC",   L"a.dll",     TRUE,  FALSE },
+        { L"A?C",     L"abc",       TRUE,  TRUE },
+        { L"A?C",     L"ac",        TRUE,  FALSE },
+        { L"*B*D",    L"abcbd",     TRUE,  TRUE },
+        { L"",        L"",          TRUE,  TRUE },
+        { L"",        L"a",         TRUE,  FALSE },
+        { L"<.TXT",   L"a.b.txt",   TRUE,  TRUE },
+        { L"A>>>",    L"ab",        TRUE,  TRUE },
+        { L"A\"",     L"a",         TRUE,  TRUE },
+        { L"A\"",     L"a.",        TRUE,  TRUE },
+    };
+    UNICODE_STRING expr, name;
+    unsigned int i;
+    BOOLEAN ret;
+
+    for (i = 0; i < ARRAY_SIZE(tests); i++)
+    {
+        RtlInitUnicodeString( &expr, tests[i].expr );
+        RtlInitUnicodeString( &name, tests[i].name );
+        ret = RtlIsNameInExpression( &expr, &name, tests[i].ignore_case, NULL );
+        ok( ret == tests[i].ret, "%s %s: got %d\n", debugstr_w(tests[i].expr), debugstr_w(tests[i].name), ret );
+    }
+}
+
 START_TEST(rtlstr)
 {
     InitFunctionPtrs();
@@ -2952,6 +2988,7 @@ START_TEST(rtlstr)
     test_RtlGUIDFromString();
     test_RtlStringFromGUID();
     test_RtlIsTextUnicode();
+    test_RtlIsNameInExpression();
     test_RtlCompareUnicodeString();
     test_RtlUpcaseUnicodeChar();
     test_RtlUpcaseUnicodeString();

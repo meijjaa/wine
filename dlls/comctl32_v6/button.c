@@ -432,6 +432,43 @@ static int get_draw_state(const BUTTON_INFO *infoPtr)
     }
 }
 
+struct paint_buffer
+{
+    HDC hdc;
+    HBITMAP bitmap, old_bitmap;
+};
+
+static HDC begin_buffered_paint( HWND hwnd, HDC hdc, UINT type, struct paint_buffer *buffer )
+{
+    RECT rect;
+
+    buffer->hdc = NULL;
+    if (!hdc || type == BS_OWNERDRAW || GetLayout( hdc )) return hdc;
+    if (!GetClientRect( hwnd, &rect ) || IsRectEmpty( &rect )) return hdc;
+    if (!(buffer->hdc = CreateCompatibleDC( hdc ))) return hdc;
+    if (!(buffer->bitmap = CreateCompatibleBitmap( hdc, rect.right, rect.bottom )))
+    {
+        DeleteDC( buffer->hdc );
+        buffer->hdc = NULL;
+        return hdc;
+    }
+    buffer->old_bitmap = SelectObject( buffer->hdc, buffer->bitmap );
+    BitBlt( buffer->hdc, 0, 0, rect.right, rect.bottom, hdc, 0, 0, SRCCOPY );
+    return buffer->hdc;
+}
+
+static void end_buffered_paint( const PAINTSTRUCT *ps, struct paint_buffer *buffer )
+{
+    const RECT *rect = &ps->rcPaint;
+
+    if (!buffer->hdc) return;
+    BitBlt( ps->hdc, rect->left, rect->top, rect->right - rect->left, rect->bottom - rect->top,
+            buffer->hdc, rect->left, rect->top, SRCCOPY );
+    SelectObject( buffer->hdc, buffer->old_bitmap );
+    DeleteObject( buffer->bitmap );
+    DeleteDC( buffer->hdc );
+}
+
 static LRESULT CALLBACK BUTTON_WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
     BUTTON_INFO *infoPtr = (BUTTON_INFO *)GetWindowLongPtrW(hWnd, 0);
@@ -453,6 +490,24 @@ static LRESULT CALLBACK BUTTON_WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, L
 
     switch (uMsg)
     {
+    case WM_WINDOWPOSCHANGING:
+    {
+        WINDOWPOS *pos = (WINDOWPOS *)lParam;
+
+        /* HACK: Ignore the repeated margin moves of the SOLIDWORKS group titles. */
+        if (btn_type == BS_OWNERDRAW && (style & WS_CHILD) &&
+            (GetWindowLongW( hWnd, GWL_EXSTYLE ) & WS_EX_TRANSPARENT) &&
+            !(pos->flags & (SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW | SWP_HIDEWINDOW)))
+        {
+            GetWindowRect( hWnd, &rect );
+            MapWindowPoints( 0, GetParent( hWnd ), (POINT *)&rect, 2 );
+            if (pos->x == rect.left + 4 && pos->x + pos->cx == rect.right &&
+                pos->y == rect.top && pos->cy == rect.bottom - rect.top)
+                pos->flags |= SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER;
+        }
+        return DefWindowProcW( hWnd, uMsg, wParam, lParam );
+    }
+
     case WM_GETDLGCODE:
         switch(btn_type)
         {
@@ -551,11 +606,12 @@ static LRESULT CALLBACK BUTTON_WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, L
     case WM_PRINTCLIENT:
     case WM_PAINT:
     {
+        struct paint_buffer buffer;
         PAINTSTRUCT ps;
         HDC hdc;
 
         theme = GetWindowTheme( hWnd );
-        hdc = wParam ? (HDC)wParam : BeginPaint( hWnd, &ps );
+        hdc = wParam ? (HDC)wParam : begin_buffered_paint( hWnd, BeginPaint( hWnd, &ps ), btn_type, &buffer );
 
         if (is_themed_paint_supported(theme, btn_type))
         {
@@ -571,7 +627,11 @@ static LRESULT CALLBACK BUTTON_WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, L
             SetBkMode(hdc, nOldMode); /*  reset painting mode */
         }
 
-        if ( !wParam ) EndPaint( hWnd, &ps );
+        if (!wParam)
+        {
+            end_buffered_paint( &ps, &buffer );
+            EndPaint( hWnd, &ps );
+        }
         break;
     }
 
@@ -612,6 +672,7 @@ static LRESULT CALLBACK BUTTON_WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, L
         }
 
         SetCapture( hWnd );
+        infoPtr->state |= BUTTON_BTNPRESSED;
         SendMessageW( hWnd, BM_SETSTATE, TRUE, 0 );
         break;
 
@@ -2749,7 +2810,7 @@ static void PB_ThemedPaint(HTHEME theme, const BUTTON_INFO *infoPtr, HDC hDC, in
 
     if (IsThemeBackgroundPartiallyTransparent(theme, BP_PUSHBUTTON, state))
     {
-        DrawThemeParentBackground(infoPtr->hwnd, hDC, NULL);
+        COMCTL32_DrawParentBackground(infoPtr->hwnd, hDC, NULL);
         /* Tests show that the brush from WM_CTLCOLORBTN is used for filling background after a
          * DrawThemeParentBackground() call */
         brush = (HBRUSH)SendMessageW(parent, WM_CTLCOLORBTN, (WPARAM)hDC, (LPARAM)infoPtr->hwnd);
@@ -2858,7 +2919,7 @@ static void CB_ThemedPaint(HTHEME theme, const BUTTON_INFO *infoPtr, HDC hDC, in
     cdrf = SendMessageW(parent, WM_NOTIFY, nmcd.hdr.idFrom, (LPARAM)&nmcd);
     if (cdrf & CDRF_SKIPDEFAULT) goto cleanup;
 
-    DrawThemeParentBackground(infoPtr->hwnd, hDC, NULL);
+    COMCTL32_DrawParentBackground(infoPtr->hwnd, hDC, NULL);
     /* Tests show that the brush from WM_CTLCOLORSTATIC is used for filling background after a
      * DrawThemeParentBackground() call */
     brush = (HBRUSH)SendMessageW(parent, WM_CTLCOLORSTATIC, (WPARAM)hDC, (LPARAM)infoPtr->hwnd);
@@ -2968,7 +3029,7 @@ static void GB_ThemedPaint(HTHEME theme, const BUTTON_INFO *infoPtr, HDC hDC, in
         ExcludeClipRect(hDC, contentRect.left, contentRect.top, contentRect.right, contentRect.bottom);
     }
     if (IsThemeBackgroundPartiallyTransparent(theme, part, state))
-        DrawThemeParentBackground(infoPtr->hwnd, hDC, NULL);
+        COMCTL32_DrawParentBackground(infoPtr->hwnd, hDC, NULL);
     DrawThemeBackground(theme, hDC, part, state, &bgRect, NULL);
 
     if (dtFlags != (UINT)-1)
@@ -3008,7 +3069,7 @@ static void SB_ThemedPaint(HTHEME theme, const BUTTON_INFO *infoPtr, HDC hDC, in
     if (cdrf & CDRF_SKIPDEFAULT) return;
 
     if (IsThemeBackgroundPartiallyTransparent(theme, BP_PUSHBUTTON, state))
-        DrawThemeParentBackground(infoPtr->hwnd, hDC, NULL);
+        COMCTL32_DrawParentBackground(infoPtr->hwnd, hDC, NULL);
 
     /* The zone outside the content is ignored for the dropdown (draws over) */
     GetThemeBackgroundContentRect(theme, hDC, BP_PUSHBUTTON, state, &rc, &content_rect);
@@ -3106,7 +3167,7 @@ static void CL_ThemedPaint(HTHEME theme, const BUTTON_INFO *infoPtr, HDC hDC, in
 
     part = GetWindowLongW(infoPtr->hwnd, GWL_STYLE) & BS_PUSHLIKE ? BP_PUSHBUTTON : BP_COMMANDLINK;
     if (IsThemeBackgroundPartiallyTransparent(theme, part, state))
-        DrawThemeParentBackground(infoPtr->hwnd, hDC, NULL);
+        COMCTL32_DrawParentBackground(infoPtr->hwnd, hDC, NULL);
     DrawThemeBackground(theme, hDC, part, state, &rc, NULL);
 
     if (cdrf & CDRF_NOTIFYPOSTERASE)

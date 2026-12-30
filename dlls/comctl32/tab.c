@@ -2324,7 +2324,7 @@ static void TAB_DrawBorderBackground(const TAB_INFO *infoPtr, HDC hdc, RECT *rec
 
   if (theme)
   {
-      DrawThemeParentBackground(infoPtr->hwnd, hdc, rect);
+      COMCTL32_DrawParentBackground(infoPtr->hwnd, hdc, rect);
       DrawThemeBackground(theme, hdc, TABP_PANE, 0, rect, NULL);
       return;
   }

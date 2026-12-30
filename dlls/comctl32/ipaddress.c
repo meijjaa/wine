@@ -169,7 +169,7 @@ static void IPADDRESS_DrawBackground (const IPADDRESS_INFO *infoPtr, HDC hdc, RE
     {
         int state = IPADDRESS_GetThemeTextState(infoPtr);
         if (IsThemeBackgroundPartiallyTransparent(theme, EP_EDITTEXT, state))
-            DrawThemeParentBackground(infoPtr->Self, hdc, rect);
+            COMCTL32_DrawParentBackground(infoPtr->Self, hdc, rect);
         DrawThemeBackground(theme, hdc, EP_EDITTEXT, state, rect, 0);
         return;
     }

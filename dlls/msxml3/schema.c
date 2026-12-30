@@ -753,8 +753,17 @@ static cache_entry* cache_entry_from_xsd_doc(xmlDocPtr doc, xmlChar const* nsURI
     cache_entry* entry = malloc(sizeof(cache_entry));
     xmlSchemaParserCtxtPtr spctx;
     xmlDocPtr new_doc = xmlCopyDoc(doc, 1);
+    xmlNodePtr root;
 
     link_datatypes(new_doc);
+
+    /* A schema without targetNamespace takes the namespace it is added with. Unprefixed
+     * references to its own types have to resolve to that namespace too. */
+    if (nsURI && *nsURI && (root = xmlDocGetRootElement(new_doc)) && !xmlHasProp(root, BAD_CAST "targetNamespace"))
+    {
+        xmlSetProp(root, BAD_CAST "targetNamespace", nsURI);
+        if (!xmlSearchNs(new_doc, root, NULL)) xmlNewNs(root, nsURI, NULL);
+    }
 
     /* TODO: if the nsURI is different from the default xmlns or targetNamespace,
      *       do we need to do something special here? */
